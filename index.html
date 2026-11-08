@@ -77,6 +77,8 @@ nav button svg{width:24px;height:24px;transition:transform .2s}nav button.on{col
 .ldm{width:64px;height:64px;animation:fl 2s ease-in-out infinite}
 .sp{width:36px;height:36px;border-radius:50%;border:4px solid #dbe3f5;border-top-color:var(--b);animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+.nk{font-size:26px;font-weight:900;margin:10px 0 6px;word-break:break-word}
+#gt{position:fixed;inset:0;z-index:45;background:var(--bg);display:none;overflow:auto;padding:24px}#gt.on{display:block}.gi{max-width:432px;margin:10vh auto 0}.gi h2{font-size:22px;margin:8px 0 6px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -145,12 +147,17 @@ nav button svg{width:24px;height:24px;transition:transform .2s}nav button.on{col
   <div class="card"><div class="lb" style="margin-bottom:12px">Tarix</div><div id="hist"></div></div>
 </section>
 <section class="pg" id="p-admin">
-  <div class="stats4" id="as"></div>
+  <div class="card" id="apin" style="display:none"><div class="lb">Admin PIN</div><input id="apin_i" type="password" placeholder="PIN kodni kiriting" autocomplete="off"><button class="btn" id="apin_go">Ochish</button></div>
+  <div id="abody"><div class="stats4" id="as"></div>
   <div class="card"><div class="lb" style="margin-bottom:12px">So'rovlar</div><div id="aw"></div></div>
   <div class="card"><div class="lb" style="margin-bottom:6px">Vazifalar</div><div class="sm" id="at_n" style="margin-bottom:10px"></div><div id="at"></div>
     <select id="at_k"><option value="pub">Ochiq kanal / guruh (obuna)</option><option value="priv">Yopiq kanal / guruh (so'rov yuborish)</option><option value="link">Oddiy havola</option><option value="ref">Do'stlar soni</option></select>
     <input id="at_t" placeholder="Vazifa nomi"><input id="at_r" placeholder="Mukofot (almaz)"><input id="at_u" placeholder="https://t.me/kanal">
     <button class="btn" id="at_add">Qo'shish</button></div>
+  <div class="card"><div class="lb" style="margin-bottom:12px">Majburiy obuna</div><div id="ar"></div>
+    <select id="ar_k"><option value="pub">Ochiq kanal / guruh</option><option value="priv">Yopiq kanal / guruh (so'rov)</option></select>
+    <input id="ar_t" placeholder="Nomi"><input id="ar_u" placeholder="https://t.me/kanal">
+    <button class="btn" id="ar_add">Qo'shish</button></div>
   <div class="card"><div class="lb" style="margin-bottom:6px">Sozlamalar</div>
     <input id="sc_REF" placeholder="Ref mukofoti"><input id="sc_MIN_REFS" placeholder="Yechish uchun do'stlar soni"><input id="sc_WELCOME" placeholder="Xush kelibsiz bonusi">
     <input id="sc_MIN" placeholder="Yechish miqdorlari: 110,220,583"><input id="sc_DAYS" placeholder="Kunlik bonus (7 ta): 5,10,15,20,30,40,100">
@@ -161,8 +168,10 @@ nav button svg{width:24px;height:24px;transition:transform .2s}nav button.on{col
     <button class="btn o" id="au_find">Topish</button>
     <div id="au_box" style="display:none;margin-top:14px"><div class="sm" id="au_info" style="line-height:1.7"></div>
       <input id="au_amt" placeholder="+50 yoki -50">
-      <div class="two"><button class="btn" id="au_give">Almaz berish</button><button class="btn o" id="au_ban">Bloklash</button></div></div></div>
+      <div class="two"><button class="btn" id="au_give">Almaz berish</button><button class="btn o" id="au_ban">Bloklash</button></div>
+      <input id="au_ref" placeholder="Do'stlar: +5 yoki -5"><button class="btn o" id="au_refs">Do'st qo'shish</button></div></div>
   <div class="card"><div class="lb">Hammaga xabar</div><textarea id="ac_txt" placeholder="Matn"></textarea><button class="btn" id="ac_send">Yuborish</button></div>
+  <button class="btn o" id="alock" style="display:none">Panelni qulflash</button></div>
 </section>
 </main>
 
@@ -175,6 +184,8 @@ nav button svg{width:24px;height:24px;transition:transform .2s}nav button.on{col
 </nav>
 </div>
 
+<div id="gt"><div class="gi"><div class="lb">Majburiy obuna</div><h2>Botdan foydalanish uchun obuna bo'ling</h2><div class="sm" style="margin-bottom:14px">Hammasiga obuna bo'lgach "Tekshirish" ni bosing.</div><div class="card" id="gtl"></div><button class="btn" id="gtc">Tekshirish</button></div></div>
+<div class="pop" id="cf"><div><div class="lb" id="cl"></div><div class="nk" id="cn"></div><p class="sm" id="ci" style="margin:-4px 0 20px"></p><div class="two"><button class="btn o" id="cno">Yo'q</button><button class="btn" id="cyes">Ha</button></div></div></div>
 <div id="ld"><svg class="ldm"><use href="#dm"/></svg><div class="sp"></div><div id="lt">Yuklanmoqda...</div></div>
 <div class="toast" id="toast"></div>
 <div class="pop" id="pop"><div><div class="lb" id="pt"></div><div class="big"><svg><use href="#dm"/></svg><span id="pv"></span></div><p class="sm" id="ps"></p><button class="btn" id="pk">Olish</button></div></div>
@@ -194,14 +205,19 @@ const save=()=>localStorage.setItem("fa_ui",JSON.stringify({snd:S.snd,tab:S.tab,
 /* ===== SERVER ===== */
 let off=0,ready=false,spinning=false,busy=false,sel=0;const busyT={},now=()=>Date.now()+off;
 const DEVID=localStorage.fa_dev||(localStorage.fa_dev=String(Math.floor(1e6+Math.random()*9e6)));
-async function api(p,b){let r;try{r=await fetch("/api/"+p,{method:"POST",headers:{"Content-Type":"application/json","X-Init":(tg&&tg.initData)||"","X-Dev":DEVID},body:JSON.stringify(b||{})})}catch(e){throw new Error("Aloqa yo'q")}
-  let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.e||"Server xatosi");return j}
-async function act(f){if(busy)return;busy=true;try{await f()}catch(e){sErr();toast(e.message)}busy=false}
+async function api(p,b){if(navigator.onLine===false)throw new Error("Internet yo'q");let r;
+  try{r=await fetch("/api/"+p,{method:"POST",headers:{"Content-Type":"application/json","X-Init":(tg&&tg.initData)||"","X-Dev":DEVID},body:JSON.stringify(b||{}),signal:AbortSignal.timeout(25000)})}
+  catch(e){throw new Error(e&&e.name==="TimeoutError"?"Aloqa sekin, qayta urining":"Aloqa yo'q")}
+  let j={};try{j=await r.json()}catch(e){}
+  if(!r.ok)throw new Error(j.e||(r.status>=502&&r.status<=504?"Server uyg'onmoqda, qayta urining":r.status===429?"Juda ko'p so'rov, sekinroq":"Server xatosi"));return j}
+window.addEventListener("error",e=>console.error(e.error||e.message));window.addEventListener("unhandledrejection",e=>{e.preventDefault();console.error(e.reason)});
+const gateReload=()=>api("me").then(j=>{if(j.gate&&j.gate.length)showGate(j.gate)}).catch(()=>{});
+async function act(f){if(busy)return;busy=true;try{await f()}catch(e){const m=(e&&e.message)||"Xatolik";sErr();toast(m);if(/^PIN/.test(m)){if(S.tab==="admin")admLoad()}else if(/^Majburiy/.test(m))gateReload();else if(/Aloqa|uyg'on|sekin/.test(m))setTimeout(refresh,1500)}busy=false}
 function setS(n){const r0=S.refs,wait=S.hist.filter(h=>h.st==="wait").map(h=>h.id);off=n.now-Date.now();const{now:_,...d}=n;Object.assign(S,d);
   if(ready){if(S.refs>r0)setTimeout(()=>popup((S.refs-r0)*CFG.REF,"Yangi do'st"),300);
     wait.forEach(id=>{const h=S.hist.find(x=>x.id===id);if(h&&h.st==="ok"){toast("So'rov tasdiqlandi");sWin()}else if(h&&h.st==="no"){toast("So'rov rad etildi");sErr()}})}
   ready=true}
-const refresh=()=>{if(!document.hidden&&!spinning&&!busy)api("me").then(j=>{Object.assign(CFG,j.cfg);setS(j.s);render()}).catch(()=>{})};
+const refresh=()=>{if(!document.hidden&&!spinning&&!busy)api("me").then(j=>{Object.assign(CFG,j.cfg);setS(j.s);render();if(j.gate&&j.gate.length)showGate(j.gate)}).catch(()=>{})};
 
 /* ===== OVOZ ===== */
 let AC;function tone(f,d=.12,t="square",v=.07,w=0){if(!S.snd)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain(),s=AC.currentTime+w;o.type=t;o.frequency.setValueAtTime(f,s);g.gain.setValueAtTime(v,s);g.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(g);g.connect(AC.destination);o.start(s);o.stop(s+d)}catch(e){}}
@@ -268,12 +284,22 @@ $("spin").onclick=()=>act(async()=>{
 /* ===== KUNLIK BONUS ===== */
 $("claim").onclick=()=>act(async()=>{if(dState().done)return sErr();const r=await api("claim");setS(r.s);popup(r.v,"Kunlik bonus · "+r.day+"-kun");render()});
 
+/* ===== MAJBURIY OBUNA ===== */
+const openUrl=u=>{/^https:\/\/t\.me\//.test(u)&&tg?tg.openTelegramLink(u):tg&&tg.openLink?tg.openLink(u):window.open(u,"_blank")};
+function showGate(list){$("gtl").innerHTML=list.map(g=>`<div class="row"><div class="tx">${esc(g.t)}</div><button class="tb" data-u="${esc(g.url)}">${g.priv?"So'rov":"Obuna"}</button></div>`).join("");
+  $$("#gtl [data-u]").forEach(b=>b.onclick=()=>openUrl(b.dataset.u));$("gt").classList.add("on")}
+$("gtc").onclick=()=>act(async()=>{const j=await api("subchk");if(j.gate.length){showGate(j.gate);sErr();toast("Hali hammasiga obuna bo'lmadingiz");return}
+  $("gt").classList.remove("on");setS(j.s);render();sWin();if(j.fresh)setTimeout(()=>popup(CFG.WELCOME,"Xush kelibsiz"),300)});
+const confirmFF=(c,id)=>new Promise(z=>{$("cl").textContent=c.nick?"Sizning o'yinchi laqabingiz":"Laqab tekshirilmadi";$("cn").textContent=c.nick||id;
+  $("ci").textContent=c.nick?"ID: "+id+" · To'g'rimi?":"Laqabni avtomatik aniqlab bo'lmadi. ID to'g'riligiga ishonch hosil qiling.";
+  $("cf").classList.add("on");const done=v=>{$("cf").classList.remove("on");z(v)};$("cyes").onclick=()=>done(true);$("cno").onclick=()=>done(false)});
+
 /* ===== VAZIFALAR ===== */
 function doTask(id){const k=CFG.TASKS.find(x=>x.id===id);if(!k||S.tasks[id]||busyT[id])return;
   if(k.ref&&S.refs<k.ref){sErr();return toast(S.refs+" / "+k.ref+" do'st")}
   busyT[id]=1;
   const fin=async()=>{try{const r=await api("task",{id});setS(r.s);popup(r.v,"Vazifa bajarildi")}catch(e){sErr();toast(e.message)}delete busyT[id];render()};
-  if(k.url){/^https:\/\/t\.me\//.test(k.url)&&tg?tg.openTelegramLink(k.url):tg&&tg.openLink?tg.openLink(k.url):window.open(k.url,"_blank");render();setTimeout(fin,5000)}
+  if(k.url){openUrl(k.url);render();setTimeout(fin,5000)}
   else if(k.share){shareIt();render();setTimeout(fin,3000)}
   else{render();fin()}}
 
@@ -287,8 +313,9 @@ $("wd").onclick=()=>act(async()=>{const id=$("ffid").value.trim(),m=CFG.MIN[sel]
   if(S.hist.some(h=>h.st==="wait")){sErr();return toast("Oldingi so'rov kutilmoqda")}
   if(S.refs<CFG.MIN_REFS||S.bal<m)return sErr();
   if(!/^\d{6,14}$/.test(id)){sErr();return toast("Free Fire ID noto'g'ri")}
+  const c=await api("ffcheck",{ff:id});if(!await confirmFF(c,id)){toast("Bekor qilindi");return}
   const r=await api("withdraw",{ff:id,amount:m});S.ff=id;save();setS(r.s);render();sWin();vib();toast("So'rov yuborildi")});
-$("ffid").value=S.ff;$("ffid").oninput=e=>{S.ff=e.target.value;save()};
+$("ffid").value=S.ff;$("ffid").oninput=e=>{e.target.value=e.target.value.replace(/\D/g,"");S.ff=e.target.value;save()};
 
 /* ===== BOSHLASH ===== */
 document.addEventListener("visibilitychange",refresh);setInterval(refresh,15000);setInterval(()=>{if(!spinning)tick()},1000);
@@ -296,12 +323,16 @@ document.addEventListener("visibilitychange",refresh);setInterval(refresh,15000)
 const ask=m=>new Promise(z=>tg&&tg.showConfirm?tg.showConfirm(m,z):z(confirm(m)));
 const esc=x=>String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));let auid=0;
 async function admLoad(){try{const r=await api("adm");
+  if(r.locked){$("apin").style.display="block";$("abody").style.display="none";return}
+  $("apin").style.display="none";$("abody").style.display="block";$("alock").style.display=r.pin?"block":"none";
   $("as").innerHTML=[["Foydalanuvchi",r.users],["Bugun yangi",r.fresh],["Kutilmoqda",r.wd.length],["To'langan",r.paid]].map(x=>`<div class="card"><div class="lb">${x[0]}</div><b>${x[1]}</b></div>`).join("");
-  $("aw").innerHTML=r.wd.length?r.wd.map(w=>`<div class="req2"><div>${esc(w.name||"-")} <span class="sm">(${w.uid})</span><div class="sm">ID ${esc(w.ff)} · ${w.amt} almaz · do'st ${w.refs} · ${hm(w.time)}</div></div><div class="two"><button class="tb" data-a="1" data-i="${w.id}">Tasdiqlash</button><button class="tb no" data-a="0" data-i="${w.id}">Rad etish</button></div></div>`).join(""):'<div class="sm">So\'rov yo\'q</div>';
+  $("aw").innerHTML=r.wd.length?r.wd.map(w=>`<div class="req2"><div>${esc(w.name||"-")} <span class="sm">(${w.uid})</span><div class="sm">ID ${esc(w.ff)} · ${w.nick?esc(w.nick)+(w.vr?" ✓":""):"laqab tekshirilmagan"} · ${w.amt} almaz · do'st ${w.refs} · ${hm(w.time)}</div></div><div class="two"><button class="tb" data-a="1" data-i="${w.id}">Tasdiqlash</button><button class="tb no" data-a="0" data-i="${w.id}">Rad etish</button></div></div>`).join(""):'<div class="sm">So\'rov yo\'q</div>';
   ["REF","MIN_REFS","WELCOME"].forEach(k=>{if(document.activeElement!==$("sc_"+k))$("sc_"+k).value=r.cfg[k]});$("sc_MIN").value=r.cfg.MIN.join(",");$("sc_DAYS").value=r.cfg.DAYS.join(",");
   $("sc_pause").textContent="Texnik ishlar: "+(r.pause?"YOQILGAN":"o'chiq");$("sc_pause").dataset.on=r.pause?"1":"0";
+  $("ar").innerHTML=r.req.length?r.req.map(q=>`<div class="row"><div class="tx">${esc(q.t)}<div class="sm" style="font-size:12px">${q.priv?"yopiq":"ochiq"}</div></div><button class="tb no" data-r="${q.id}" style="min-width:0">O'chirish</button></div>`).join(""):'<div class="sm" style="margin-bottom:6px">Majburiy obuna yo\'q</div>';
+  $$("#ar [data-r]").forEach(b=>b.onclick=()=>act(async()=>{if(!await ask("O'chirilsinmi?"))return;await api("adm_req_del",{id:b.dataset.r});admLoad()}));
   const sec=(h,rows)=>`<div class="sm" style="margin:10px 0 4px"><b>${h}</b></div>`+(rows.length?rows.join(""):'<div class="sm">Yo\'q</div>');
-  $("ah").innerHTML=sec("Eng ko'p taklif qilganlar",r.top.filter(u=>u.refs>0).map(u=>`<div class="row"><div class="tx">${esc(u.n||"-")} <span class="sm">(${u.id})</span></div><span>${u.refs}</span></div>`))
+  $("ah").innerHTML=sec("Tizim",[`<div class="row"><div class="tx">Laqab API</div><span class="pill ${r.ffapi?"ok":"wait"}">${r.ffapi?"ulangan":"ulanmagan"}</span></div>`,`<div class="row"><div class="tx">Majburiy obuna</div><span>${r.req.length} ta</span></div>`])+sec("Eng ko'p taklif qilganlar",r.top.filter(u=>u.refs>0).map(u=>`<div class="row"><div class="tx">${esc(u.n||"-")} <span class="sm">(${u.id})</span></div><span>${u.refs}</span></div>`))
     +sec("Oxirgi so'rovlar",r.done.map(w=>`<div class="row"><div class="tx">${esc(w.n||"-")} <span class="sm">ID ${esc(w.ff)} · ${w.amt}</span></div><span class="pill ${w.st}">${w.st==="ok"?"Tasdiqlandi":"Rad etildi"}</span></div>`))
     +sec("Admin harakatlari",r.log.map(l=>`<div class="row"><div class="tx" style="font-size:13px">${esc(l.x)}<div class="sm" style="font-size:11px">${hm(l.t)}</div></div></div>`));
   $("at_n").textContent="Ref uchun hisoblanadigan kanal vazifalari: "+r.cnt+" / 3";$("at_n").style.color=r.cnt<3?"#e0453a":"";
@@ -313,22 +344,27 @@ const PH={pub:"https://t.me/kanal",priv:"Kanal/guruh ID (-100...)",link:"https:/
 $("at_add").onclick=()=>act(async()=>{await api("adm_task_add",{k:$("at_k").value,t:$("at_t").value,r:$("at_r").value,v:$("at_u").value});["at_t","at_r","at_u"].forEach(i=>$(i).value="");toast("Qo'shildi");admLoad()});
 $("sc_save").onclick=()=>act(async()=>{await api("adm_cfg",Object.fromEntries(["REF","MIN_REFS","WELCOME","MIN","DAYS"].map(k=>[k,$("sc_"+k).value])));toast("Saqlandi");admLoad()});
 $("sc_pause").onclick=()=>act(async()=>{if(!await ask("Holat o'zgartirilsinmi?"))return;await api("adm_pause",{on:$("sc_pause").dataset.on==="1"?0:1});admLoad()});
+$("ar_k").onchange=()=>{$("ar_u").placeholder=$("ar_k").value==="priv"?"Kanal/guruh ID (-100...)":"https://t.me/kanal"};
+$("ar_add").onclick=()=>act(async()=>{await api("adm_req_add",{k:$("ar_k").value,t:$("ar_t").value,v:$("ar_u").value});["ar_t","ar_u"].forEach(i=>$(i).value="");toast("Qo'shildi");admLoad()});
+$("apin_go").onclick=()=>act(async()=>{await api("adm_unlock",{pin:$("apin_i").value});$("apin_i").value="";admLoad()});
+$("alock").onclick=()=>act(async()=>{await api("adm_lock");admLoad()});
+$("au_refs").onclick=()=>act(async()=>{if(!await ask("Do'st qo'shilsinmi?"))return;const r=await api("adm_refs",{id:auid,amount:$("au_ref").value});toast("Do'stlar: "+r.refs);$("au_ref").value="";await findUser()});
 const findUser=async()=>{const r=await api("adm_user",{id:$("au_id").value.trim()});auid=r.id;
   $("au_info").innerHTML=`<b>${esc(r.name||"-")}</b> (${r.id})<br>Balans: ${r.bal} · Do'st: ${r.refs} · Taklif qilgan: ${r.by||"-"}<br>FF ID: ${esc(r.ff||"-")} · ${r.ban?"BLOKLANGAN":"faol"}<br>${r.hist.map(h=>h.t+h.amt+" "+esc(h.txt)).join("<br>")}`;
   $("au_box").style.display="block";$("au_ban").textContent=r.ban?"Blokdan chiqarish":"Bloklash"};
 $("au_find").onclick=()=>act(findUser);
-$("au_give").onclick=()=>act(async()=>{const r=await api("adm_give",{id:auid,amount:$("au_amt").value});toast("Balans: "+r.bal);$("au_amt").value="";await findUser()});
-$("au_ban").onclick=()=>act(async()=>{const r=await api("adm_ban",{id:auid,on:$("au_ban").textContent==="Bloklash"});toast(r.ban?"Bloklandi":"Ochildi");await findUser()});
+$("au_give").onclick=()=>act(async()=>{if(!await ask("Almaz berilsinmi?"))return;const r=await api("adm_give",{id:auid,amount:$("au_amt").value});toast("Balans: "+r.bal);$("au_amt").value="";await findUser()});
+$("au_ban").onclick=()=>act(async()=>{if(!await ask("Tasdiqlaysizmi?"))return;const r=await api("adm_ban",{id:auid,on:$("au_ban").textContent==="Bloklash"});toast(r.ban?"Bloklandi":"Ochildi");await findUser()});
 $("ac_send").onclick=()=>act(async()=>{const t=$("ac_txt").value.trim();if(!t||!await ask("Hammaga yuborilsinmi?"))return;const r=await api("adm_cast",{text:t});$("ac_txt").value="";toast(r.n+" kishiga yuborilmoqda")});
 
 (async()=>{
   const ref=new URLSearchParams(location.search).get("ref")||"";let j=null,er="";
-  for(let i=0;i<20&&!j;i++){try{j=await api("me",{ref})}catch(e){er=e.message;if(/Telegram|bloklangan|Texnik/.test(er))break;$("lt").textContent="Server uyg'onmoqda, kuting...";await new Promise(z=>setTimeout(z,3000))}}
+  for(let i=0;i<20&&!j;i++){try{j=await api("me",{ref})}catch(e){er=e.message;if(/Telegram|bloklangan|Texnik/.test(er))break;$("lt").textContent=/Internet|Aloqa/.test(er)?er+", qayta urinilmoqda...":"Server uyg'onmoqda, kuting...";await new Promise(z=>setTimeout(z,3000))}}
   if(!j){$("lt").textContent=er||"Aloqa yo'q";$$("#ld .sp").forEach(x=>x.style.display="none");return}
   Object.assign(CFG,j.cfg);setS(j.s);buildWheel();
   if(j.admin){$("navAdm").style.display=""}
   if(S.tab&&S.tab!=="home"&&(S.tab!=="admin"||j.admin))go(S.tab,1);
-  render();$("ld").remove();
+  render();$("ld").remove();if(j.gate&&j.gate.length)showGate(j.gate);
   if(j.fresh)setTimeout(()=>popup(CFG.WELCOME,"Xush kelibsiz"),400);
 })();
 </script>

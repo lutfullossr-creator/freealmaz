@@ -89,9 +89,20 @@ function user(a,ref,ng){if(db.pause&&a.id!==ADMIN)throw"Texnik ishlar, keyinroq 
   if(!ng&&a.id!==ADMIN&&gateList(u).length)throw"Majburiy obuna: avval kanallarga obuna bo'ling";
   u.name=a.name;if(fresh)checkRef(u);return[u,fresh]}
 
+/* ===== REYTING va umumiy tarix (60 soniya keshlanadi) ===== */
+let LB={t:0};const mask=x=>[...String(x||"O'yinchi").trim()].slice(0,2).join("")+"***";
+function lbBuild(){const now=Date.now();if(LB.t&&now-LB.t<6e4)return LB;
+  const W=Object.values(db.wd),wd={};for(const w of W)if(w.st!=="no")wd[w.uid]=(wd[w.uid]||0)+w.amt;
+  const tot=u=>u.bal+(wd[u.id]||0),us=Object.values(db.users).filter(u=>!u.ban&&u.id!==ADMIN);
+  const R=us.filter(u=>u.refs>0).sort((x,y)=>y.refs-x.refs||tot(y)-tot(x)),B=us.filter(u=>tot(u)>0).sort((x,y)=>tot(y)-tot(x)),rk=l=>{const m=new Map();l.forEach((u,i)=>m.set(u.id,i+1));return m};
+  const feed=W.filter(w=>w.st!=="no").sort((x,y)=>y.time-x.time).slice(0,20).map(w=>({n:mask((db.users[w.uid]||{}).name),a:w.amt,st:w.st,t:w.time}));
+  return LB={t:now,R,B,rr:rk(R),rb:rk(B),tot,feed}}
 /* ===== API ===== */
 const H={
   me:async(a,b)=>{const[u]=user(a,b.ref,true),gate=await subRefresh(u,a),fresh=!u.seen&&!gate.length;if(!gate.length)u.seen=1;checkRef(u);dU.add(u.id);save();return{cfg:pubCfg(),s:pub(u),fresh,admin:a.id===ADMIN,gate}},
+  top:async a=>{const[u]=user(a),L=lbBuild(),nm=x=>[...String(x.name||"O'yinchi")].slice(0,16).join("");
+    return{refs:L.R.slice(0,15).map(x=>({n:nm(x),v:x.refs,me:x.id===u.id?1:0})),bal:L.B.slice(0,15).map(x=>({n:nm(x),v:L.tot(x),me:x.id===u.id?1:0})),
+      mine:{refs:L.rr.get(u.id)||0,bal:L.rb.get(u.id)||0,rv:u.refs,bv:L.tot(u)},feed:L.feed}},
   subchk:async a=>{const[u]=user(a,"",true),gate=await subRefresh(u,a),fresh=!u.seen&&!gate.length;if(!gate.length)u.seen=1;dU.add(u.id);save();return{gate,fresh,s:pub(u)}},
   claim:async a=>{const[u]=user(a),d=day(Date.now());if(u.lastDay===d)throw"Bugun olingan";
     if(u.lastDay&&u.lastDay!==d-1)u.streak=0;const c=u.streak%7,v=CFG.DAYS[c];
@@ -140,6 +151,9 @@ const H={
   adm_lock:async a=>{A(a,true);adm.until=0;return{ok:1}},
   adm_refs:async(a,b)=>{A(a);const u=db.users[+b.id],n=Math.trunc(+b.amount);if(!u||!n||Math.abs(n)>1000)throw"Noto'g'ri qiymat";if(u.refs+n<0)throw"Do'stlar soni manfiy bo'ladi";
     u.refs+=n;dU.add(u.id);logA("Do'st "+(n>0?"+":"")+n+": ID "+u.id,1);notify(u.id,n>0?`Admin sizga ${n} ta do'st qo'shdi.`:`Admin do'stlar sonini ${-n} taga kamaytirdi.`);save();return{refs:u.refs}},
+  adm_users:async(a,b)=>{A(a);const q=String(b.q||"").trim().toLowerCase(),pg=Math.max(0,Math.trunc(+b.p)||0);
+    let l=Object.values(db.users);if(q)l=l.filter(u=>String(u.id).includes(q)||String(u.name||"").toLowerCase().includes(q));
+    l.sort((x,y)=>(y.t||0)-(x.t||0));return{tot:l.length,items:l.slice(pg*20,pg*20+20).map(u=>({id:u.id,n:u.name||"",bal:u.bal,refs:u.refs,ban:u.ban?1:0}))}},
   adm_cfg:async(a,b)=>{A(a);const n=(v,lo,hi)=>{v=Math.trunc(+v);if(!(v>=lo&&v<=hi))throw"Qiymat noto'g'ri";return v};
     const arr=(x,len)=>{const l=String(x).split(",").map(v=>Math.trunc(+v.trim()));if(l.some(v=>!(v>0&&v<=100000))||(len?l.length!==len:(l.length<1||l.length>3)))throw len?"Kunlik bonus 7 ta son bo'lsin":"Yechish miqdori 1-3 ta son bo'lsin";return l};
     const o={REF:n(b.REF,1,1000),MIN_REFS:n(b.MIN_REFS,0,1000),WELCOME:n(b.WELCOME,0,1000),MIN:arr(b.MIN,0),DAYS:arr(b.DAYS,7)};
@@ -211,7 +225,10 @@ async function upd(x){
   if(m.text.startsWith("/start")){const p=m.text.split(" ")[1]||"",url=BASE+(p.startsWith("ref_")?"?ref="+encodeURIComponent(p.slice(4)):"");
     try{user({id:m.from.id,name:m.from.first_name||m.from.username||"",sp:p},"",true);save()}catch(e){return tgApi("sendMessage",{chat_id:m.chat.id,text:String(e)})}
     return tgApi("sendMessage",{chat_id:m.chat.id,text:"Free Almaz: bonus, g'ildirak, vazifalar va do'stlar uchun almaz yig'ing.",...(BASE?{reply_markup:{inline_keyboard:[[{text:"Ochish",web_app:{url}}]]}}:{})})}
-  if(m.text==="/stat"&&m.from.id===ADMIN){const pend=Object.values(db.wd).filter(w=>w.st==="wait").length;
+  if(m.text==="/users"&&m.from.id===ADMIN){if(!pinOK())return tgApi("sendMessage",{chat_id:m.chat.id,text:"Avval ilovada admin PIN ni kiriting"});
+    const l=Object.values(db.users).sort((x,y)=>(y.t||0)-(x.t||0)).slice(0,30);
+    return tgApi("sendMessage",{chat_id:m.chat.id,text:`Foydalanuvchilar: ${Object.keys(db.users).length} (oxirgi 30 ta)\n\n`+l.map(u=>`${u.name||"-"} · ${u.id} · ${u.bal} almaz · ${u.refs} do'st`).join("\n")})}
+  if(m.text==="/stat"&&m.from.id===ADMIN){if(!pinOK())return tgApi("sendMessage",{chat_id:m.chat.id,text:"Avval ilovada admin PIN ni kiriting"});const pend=Object.values(db.wd).filter(w=>w.st==="wait").length;
     return tgApi("sendMessage",{chat_id:m.chat.id,text:`Foydalanuvchilar: ${Object.keys(db.users).length}\nKutilayotgan so'rovlar: ${pend}`})}
 }
 (async()=>{await ready;if(!TOKEN)return;
